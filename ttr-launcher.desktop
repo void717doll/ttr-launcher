@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Toontown Rewritten
+Exec=ttr-launcher
+Icon=ttr-launcher
+Terminal=false
+Categories=Game;
+StartupWMClass=toontown

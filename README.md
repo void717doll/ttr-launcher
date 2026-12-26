@@ -1,11 +1,20 @@
-# ttr launcher
+# toontown rewritten launcher
 
-run `./build` on x86_64 linux with ostree, curl, bash, coreutils, binutils, appimagetool and nfpm installed. the build uses the supplied repository reference to pull the signed stable launcher and its base runtime. it assumes the stable branch and a flathub runtime. neither flatpak nor bubblewrap is required.
+choose one x86_64 package in `dist/`. launch **Toontown Rewritten** from the applications menu after installation.
 
-for a local build, run `./build /absolute/path/to/export`. supply app/, usr/ and a command file containing the launcher command from the application metadata. set APPIMAGE_RUNTIME to a local type 2 runtime file for offline appimage creation.
+| format | command |
+| --- | --- |
+| appimage | `./dist/ttr-launcher-0.1.2-x86_64.AppImage` |
+| deb | `sudo apt install ./dist/ttr-launcher_0.1.2_amd64.deb` |
+| rpm | `sudo dnf install ./dist/ttr-launcher-0.1.2-1.x86_64.rpm` |
+| arch | `sudo pacman -U ./dist/ttr-launcher-0.1.2-1-x86_64.pkg.tar.zst` |
 
-check dist/ for the appimage, deb, rpm, arch package and readelf reports. the reports cover launcher files only. game files downloaded later need separate inspection.
+this unofficial repack bundles python 3.13, qt 5 and pyside2. it runs with your user permissions without flatpak or bubblewrap. use a recent glibc desktop with x11 or xwayland, opengl drivers, fonts and system certificates. the launcher uses a fixed 900 × 680 window so dwm floats it. the game manages its own window.
 
-AppRun starts a dynamically linked x86_64 executable with the bundled loader and library paths. it runs with your normal user permissions. bash, coreutils and host graphics support are required. assume opengl and x11 or xwayland are still needed.
+downloads and settings live in `$XDG_DATA_HOME/ttr-launcher` or `~/.local/share/ttr-launcher`.
 
-only a test executable has run. repository pulls, native packages, the launcher and the game remain unverified. scripts, absolute /app paths, runtime extensions and subprocesses may require further changes.
+## build
+
+run `./build` on debian 13 amd64 with ostree, apt, dpkg, appimagetool and nfpm available. the build pulls the signed launcher from the repository in `launcher.flatpakref` and downloads the dependencies listed in `packages`.
+
+for a cached build, pass the checked-out application’s files directory to `./build`. set `DEB_CACHE` to a directory containing one deb per listed package and `APPIMAGE_RUNTIME` to a local x86_64 type 2 runtime.

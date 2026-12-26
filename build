@@ -10,18 +10,41 @@ root=$work/AppDir
 mkdir "$root"
 if [[ $# == 0 ]]; then
     ./fetch "$work"
+    source=$work/application/files
 else
-    cp -a "$1"/{usr,app,command} "$root/"
+    source=$1
 fi
-test -s "$root/command"
+test -f "$source/bin/toontown"
+# use matching qt and pyside builds from the same debian release
+if [[ -z ${DEB_CACHE:-} ]]; then
+    DEB_CACHE=$work/debs
+    mkdir "$DEB_CACHE"
+    mapfile -t packages < packages
+    (cd "$DEB_CACHE" && apt-get download "${packages[@]}")
+fi
+while read -r package; do
+    dpkg-deb -x "$DEB_CACHE"/"${package}"_*.deb "$work/runtime"
+done < packages
+mv "$work/runtime/usr" "$root/usr"
+site=lib/python3.13/site-packages
+mkdir -p "$root/app/bin" "$root/app/$site"
+cp -a "$source/bin/"{toontown,xsel} "$root/app/bin/"
+cp -a "$source/resources" "$root/app/"
+cp -a "$source/share/licenses" "$root/app/"
+for module in "$source/$site"/*; do
+    case ${module##*/} in
+        PySide2|shiboken2*|__pycache__) continue ;;
+    esac
+    cp -a "$module" "$root/app/$site/"
+done
+find "$root/app" -type d -name __pycache__ -prune -exec rm -rf {} +
+# dwm keeps fixed-size windows floating. leave the child panel unchanged.
+frame="$root/app/$site/gui/frame.py"
+sed -i '/^class LauncherFrame(/,$s/self.resize(900, 680)/self.setFixedSize(900, 680)/' "$frame"
+grep -q 'self.setFixedSize(900, 680)' "$frame"
 install -m755 AppRun "$root/"
-desktop="$root/app/share/applications/$id.desktop"
-icon=$(find "$root/app/share/icons" -name "$id.png" | sort -V | tail -1)
-cp "$icon" "$root/ttr-launcher.png"
-sed -e 's/^Exec=.*/Exec=ttr-launcher/' -e 's/^Icon=.*/Icon=ttr-launcher/' \
-    -e '/^TryExec=/d' -e '/^DBusActivatable=/d' -e '/^\[Desktop Action/,$d' \
-    -e '/^Actions=/d' "$desktop" > "$root/ttr-launcher.desktop"
-find "$root/app" -type f -exec readelf -dV {} + > dist/elf-report.txt 2> dist/readelf-errors.txt || true
+install -m644 ttr-launcher.desktop "$root/"
+install -m644 "$source/share/icons/hicolor/128x128/apps/$id.png" "$root/ttr-launcher.png"
 cat > "$work/package.yaml" <<YAML
 name: ttr-launcher
 version: "$version"
@@ -32,6 +55,8 @@ license: proprietary
 depends:
   - bash
   - coreutils
+deb:
+  compression: gzip
 contents:
   - src: "$root/"
     dst: /opt/ttr-launcher

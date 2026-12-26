@@ -1,21 +1,12 @@
 #!/bin/bash
 set -eu
 root=$(dirname "$(readlink -f "$0")")
-command=$(cat "$root/command")
-case "$command" in
-    /app/*) program="$root$command" ;;
-    */*|'') echo "unsupported launcher command: $command" >&2; exit 1 ;;
-    *) program="$root/app/bin/$command" ;;
-esac
+export PATCHER_BASE="${XDG_DATA_HOME:-$HOME/.local/share}/ttr-launcher"
+export RESOURCES_BASE="$root/app"
+mkdir -p "$PATCHER_BASE"
 export PATH="$root/app/bin:$PATH"
-export XDG_DATA_DIRS="$root/app/share:$root/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
-lib="$root/usr/lib/x86_64-linux-gnu"
-for candidate in "$lib" "$root/usr/lib64" "$root/usr/lib"; do
-    loader=$(realpath -e "$candidate/ld-linux-x86-64.so.2" 2>/dev/null) || continue
-    if [[ $loader == "$root/usr/"* && -x $loader ]]; then
-        # keep the bundled libc out of the environment of host programs
-        exec "$loader" --library-path "$root/app/lib:$root/app/lib/x86_64-linux-gnu:$lib:$root/usr/lib" "$program" "$@"
-    fi
-done
-echo "missing bundled x86_64 loader" >&2
-exit 1
+export PYTHONPATH="$root/usr/lib/python3/dist-packages:$root/app/lib/python3.13/site-packages"
+export LD_LIBRARY_PATH="$root/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+cd "$PATCHER_BASE"
+export QT_PLUGIN_PATH="$root/usr/lib/x86_64-linux-gnu/qt5/plugins"
+exec "$root/usr/bin/python3.13" -sBOO "$root/app/bin/toontown" "$@"

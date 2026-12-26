@@ -1,27 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 work=$1
-root=$work/AppDir
-repo=$work/repo
-field() {
-    sed -n "s/^$1=//p" "$2" | tr -d '\r'
-}
-pull() {
-    local remote=$1 url=$2 key=$3 ref=$4 target=$5
-    field "$key" "$remote.ini" | base64 -d > "$remote.gpg"
-    ostree --repo="$repo" remote add --gpg-import="$remote.gpg" "$remote" "$url"
-    ostree --repo="$repo" pull "$remote" "$ref"
-    ostree --repo="$repo" checkout --user-mode "$remote:$ref" "$target"
-}
-cp launcher.flatpakref "$work/launcher.ini"
+ref=launcher.flatpakref
+id=$(sed -n 's/^Name=//p' "$ref")
+url=$(sed -n 's/^Url=//p' "$ref")
+sed -n 's/^GPGKey=//p' "$ref" | base64 -d > "$work/launcher.gpg"
 cd "$work"
-ostree --repo="$repo" init --mode=bare-user-only
-id=$(field Name launcher.ini)
-pull launcher "$(field Url launcher.ini)" GPGKey "app/$id/x86_64/stable" application
-runtime=$(field runtime application/metadata)
-[[ $runtime == */x86_64/* ]]
-sed -n '/^\[Application\]$/,/^\[/s/^command=//p' application/metadata > "$root/command"
-curl -fsSL --proto '=https' "$(field RuntimeRepo launcher.ini)" -o platform.ini
-pull platform "$(field Url platform.ini)" GPGKey "runtime/$runtime" platform
-mv application/files "$root/app"
-mv platform/files "$root/usr"
+ostree --repo=repo init --mode=bare-user-only
+ostree --repo=repo remote add --gpg-import=launcher.gpg launcher "$url"
+branch="app/$id/x86_64/master"
+ostree --repo=repo pull launcher "$branch"
+ostree --repo=repo checkout --user-mode "launcher:$branch" application
