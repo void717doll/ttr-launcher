@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+git diff --cached --quiet && exit 0
+git diff --quiet -- VERSION || exit 1
+old=$(git show HEAD:VERSION 2>/dev/null || echo 0.0.0)
+new=$(git show :VERSION)
+if dpkg --compare-versions "$new" le "$old"; then
+    echo "${old%.*}.$((${old##*.}+1))" > VERSION
+    git add VERSION
+fi

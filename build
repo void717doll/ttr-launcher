@@ -1,0 +1,59 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+id=com.toontownrewritten.Launcher
+version=$(cat VERSION)
+mkdir -p dist
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+root=$work/AppDir
+mkdir "$root"
+if [[ $# == 0 ]]; then
+    flatpak install --user --noninteractive --from ./launcher.flatpakref
+    flatpak info --user --show-metadata "$id" > "$work/metadata"
+    sed -n '/^\[Application\]$/,/^\[/s/^command=//p' "$work/metadata" > "$root/command"
+    # capture the mounted extensions as well as the base runtime
+    flatpak run --user --command=/usr/bin/tar "$id" -C / -cf - app usr |
+        tar -C "$root" --no-same-owner -xf -
+else
+    cp -a "$1"/{usr,app,command} "$root/"
+fi
+test -s "$root/command"
+install -m755 AppRun "$root/"
+desktop="$root/app/share/applications/$id.desktop"
+icon=$(find "$root/app/share/icons" -name "$id.png" | sort -V | tail -1)
+cp "$icon" "$root/ttr-launcher.png"
+sed -e 's/^Exec=.*/Exec=ttr-launcher/' -e 's/^Icon=.*/Icon=ttr-launcher/' \
+    -e '/^TryExec=/d' -e '/^DBusActivatable=/d' -e '/^\[Desktop Action/,$d' \
+    -e '/^Actions=/d' "$desktop" > "$root/ttr-launcher.desktop"
+find "$root/app" -type f -exec readelf -dV {} + > dist/elf-report.txt 2> dist/readelf-errors.txt || true
+cat > "$work/package.yaml" <<YAML
+name: ttr-launcher
+version: "$version"
+arch: amd64
+description: Toontown Rewritten launcher with bundled runtime
+maintainer: jj
+license: proprietary
+depends:
+  - bubblewrap
+  - bash
+contents:
+  - src: "$root/"
+    dst: /opt/ttr-launcher
+    type: tree
+  - src: /opt/ttr-launcher/AppRun
+    dst: /usr/bin/ttr-launcher
+    type: symlink
+  - src: "$root/ttr-launcher.desktop"
+    dst: /usr/share/applications/ttr-launcher.desktop
+  - src: "$root/ttr-launcher.png"
+    dst: /usr/share/pixmaps/ttr-launcher.png
+YAML
+options=()
+if [[ -n ${APPIMAGE_RUNTIME:-} ]]; then
+    options+=(--runtime-file "$APPIMAGE_RUNTIME")
+fi
+ARCH=x86_64 appimagetool "${options[@]}" "$root" "dist/ttr-launcher-$version-x86_64.AppImage"
+for format in deb rpm archlinux; do
+    nfpm package -f "$work/package.yaml" -p "$format" -t dist/
+done

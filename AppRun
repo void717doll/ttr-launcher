@@ -1,0 +1,23 @@
+#!/bin/bash
+set -eu
+root=$(dirname "$(readlink -f "$0")")
+command=$(cat "$root/command")
+lib=/usr/lib/x86_64-linux-gnu
+mounts=()
+for path in /etc /sys; do
+    mounts+=(--ro-bind "$path" "$path")
+done
+for path in /run /tmp /var /home /mnt /media /opt; do
+    if [[ -d $path ]]; then
+        mounts+=(--bind "$path" "$path")
+    fi
+done
+exec bwrap --dev-bind /dev /dev --proc /proc "${mounts[@]}" \
+    --ro-bind "$root/usr" /usr --ro-bind "$root/app" /app \
+    --symlink usr/bin /bin --symlink usr/bin /sbin \
+    --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+    --setenv PATH /app/bin:/usr/bin \
+    --setenv XDG_DATA_DIRS /app/share:/usr/share \
+    --setenv LD_LIBRARY_PATH "/app/lib:/app/lib/x86_64-linux-gnu:$lib/GL/default/lib:$lib" \
+    --setenv LIBGL_DRIVERS_PATH "$lib/GL/default/lib/dri:$lib/dri" \
+    -- "$command" "$@"
