@@ -11,3 +11,4 @@ ostree --repo=repo remote add --gpg-import=launcher.gpg launcher "$url"
 branch="app/$id/x86_64/master"
 ostree --repo=repo pull launcher "$branch"
 ostree --repo=repo checkout --user-mode "launcher:$branch" application
+ostree --repo=repo rev-parse "launcher:$branch" > application/revision

@@ -1,0 +1,95 @@
+name: launcher releases
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: launcher-release
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: debian:13
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      revision: ${{ steps.check.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: check official launcher revision
+        id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ca-certificates curl gh
+          url=$(sed -n 's/^Url=//p' launcher.flatpakref)
+          id=$(sed -n 's/^Name=//p' launcher.flatpakref)
+          revision=$(curl -fsSL "$url/refs/heads/app/$id/x86_64/master")
+          [[ $revision =~ ^[0-9a-f]{64}$ ]]
+          if [[ $GITHUB_EVENT_NAME == schedule ]]; then
+            previous=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select(.draft == false and .prerelease == false)][0].body')
+            if [[ $previous == "launcher revision $revision" ]]; then
+              exit 0
+            fi
+          fi
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          echo "version=$(cat VERSION).$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+      - name: build and verify packages
+        if: steps.check.outputs.version != ''
+        shell: bash
+        env:
+          BUILD_VERSION: ${{ steps.check.outputs.version }}
+          REVISION: ${{ steps.check.outputs.revision }}
+        run: |
+          apt-get install -y --no-install-recommends ostree gpgv file squashfs-tools
+          bash .github/tools.sh
+          export APPIMAGE_RUNTIME=/tmp/runtime-x86_64
+          work=$(mktemp -d)
+          ./fetch "$work"
+          test "$(cat "$work/application/revision")" = "$REVISION"
+          ./build "$work/application/files"
+          dpkg-deb -x dist/*.deb "$work/test"
+          root="$work/test/opt/ttr-launcher"
+          export LD_LIBRARY_PATH="$root/usr/lib/x86_64-linux-gnu"
+          export PYTHONPATH="$root/app/lib/python3.13/site-packages"
+          "$root/usr/bin/python3.13" -B .github/test-updates.py
+          unset LD_LIBRARY_PATH PYTHONPATH
+          cd dist
+          sha256sum ttr-launcher* > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.version != ''
+        with:
+          name: packages
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: needs.build.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: dist
+      - name: publish verified packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          REVISION: ${{ needs.build.outputs.revision }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "launcher v$VERSION" --notes "launcher revision $REVISION" \
+            ./*.AppImage ./*.deb ./*.rpm ./*.pkg.tar.zst SHA256SUMS

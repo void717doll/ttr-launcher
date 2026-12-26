@@ -9,4 +9,9 @@ export PYTHONPATH="$root/usr/lib/python3/dist-packages:$root/app/lib/python3.13/
 export LD_LIBRARY_PATH="$root/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 cd "$PATCHER_BASE"
 export QT_PLUGIN_PATH="$root/usr/lib/x86_64-linux-gnu/qt5/plugins"
+mapfile -t release < "$root/release"
+export TTR_BUILD="${release[0]}" TTR_RELEASE_REPO="${release[1]}" TTR_REVISION="${release[2]}"
+if [[ ${1:-} == --check-update ]]; then
+    exec "$root/usr/bin/python3.13" -sBOO -m updates
+fi
 exec "$root/usr/bin/python3.13" -sBOO "$root/app/bin/toontown" "$@"
