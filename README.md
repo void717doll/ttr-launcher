@@ -13,7 +13,7 @@ this project repackages the [official toontown rewritten launcher](https://cdn.t
 | arch linux | arch | `sudo pacman -U ./ttr-launcher-*-x86_64.pkg.tar.zst` |
 | other x86_64 linux desktops | appimage | `chmod +x ./ttr-launcher-*.AppImage && ./ttr-launcher-*.AppImage` |
 
-the rpm is unsigned. each release includes `SHA256SUMS` for checking downloads.
+the rpm is unsigned. use dnf to install it.
 
 open **Toontown Rewritten** from the applications menu or run the appimage directly. you need opengl and x11 or xwayland. game files and settings go in `~/.local/share/ttr-launcher` unless you set `XDG_DATA_HOME`.
 

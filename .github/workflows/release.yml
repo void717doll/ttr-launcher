@@ -17,8 +17,13 @@ jobs:
     container: debian:13
     outputs:
       version: ${{ steps.package.outputs.version }}
+      digest: ${{ steps.package.outputs.digest }}
       revision: ${{ steps.check.outputs.revision }}
     steps:
+      - name: prepare debian build environment
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ca-certificates curl git gh
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -28,8 +33,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          apt-get update -qq
-          apt-get install -y --no-install-recommends ca-certificates curl gh
           url=$(sed -n 's/^Url=//p' packaging/launcher.flatpakref)
           id=$(sed -n 's/^Name=//p' packaging/launcher.flatpakref)
           revision=$(curl -fsSL "$url/refs/heads/app/$id/x86_64/master")
@@ -66,7 +69,8 @@ jobs:
           ./build "$WORK/application/files"
           dpkg-deb -x dist/*.deb "$WORK/test"
           root="$WORK/test/opt/ttr-launcher"
-          echo "version=$(head -1 "$root/release")" >> "$GITHUB_OUTPUT"
+          version=$(head -1 "$root/release")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           lib="$root/usr/lib/x86_64-linux-gnu"
           export PYTHONPATH="$root/app/lib/python3.13/site-packages"
           "$lib/ld-linux-x86-64.so.2" --library-path "$lib" "$root/usr/bin/python3.13" -B .github/test-updates.py
@@ -77,13 +81,19 @@ jobs:
           (cd "$WORK" && "$appimage" --appimage-extract >/dev/null)
           bash .github/smoke.sh "$WORK/arch/opt/ttr-launcher/AppRun"
           bash .github/smoke.sh "$WORK/squashfs-root/AppRun"
-          cd dist
-          sha256sum ttr-launcher* > SHA256SUMS
+          mkdir release
+          mv "dist/ttr-launcher-${version%-*}-x86_64.AppImage" \
+             "dist/ttr-launcher_${version}_amd64.deb" \
+             "dist/ttr-launcher-$version.x86_64.rpm" \
+             "dist/ttr-launcher-$version-x86_64.pkg.tar.zst" release/
+          cd release
+          echo "digest=$(sha256sum *.AppImage *.deb *.rpm *.pkg.tar.zst | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         if: steps.check.outputs.revision != ''
         with:
           name: packages
-          path: dist/
+          path: release/
+          compression-level: 0
           if-no-files-found: error
 
   compatibility:
@@ -130,10 +140,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
+          DIGEST: ${{ needs.build.outputs.digest }}
           REVISION: ${{ needs.build.outputs.revision }}
         run: |
           cd dist
-          sha256sum -c SHA256SUMS
+          test "$(sha256sum *.AppImage *.deb *.rpm *.pkg.tar.zst | sha256sum | cut -d' ' -f1)" = "$DIGEST"
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "launcher v$VERSION" --notes "launcher revision $REVISION" \
-            ./*.AppImage ./*.deb ./*.rpm ./*.pkg.tar.zst SHA256SUMS
+            ./*.AppImage ./*.deb ./*.rpm ./*.pkg.tar.zst
