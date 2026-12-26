@@ -4,17 +4,12 @@ cd "$(dirname "$0")"
 id=com.toontownrewritten.Launcher
 version=$(cat VERSION)
 mkdir -p dist
-work=$(mktemp -d)
+work=$(realpath "$(mktemp -d)")
 trap 'rm -rf "$work"' EXIT
 root=$work/AppDir
 mkdir "$root"
 if [[ $# == 0 ]]; then
-    flatpak install --user --noninteractive --from ./launcher.flatpakref
-    flatpak info --user --show-metadata "$id" > "$work/metadata"
-    sed -n '/^\[Application\]$/,/^\[/s/^command=//p' "$work/metadata" > "$root/command"
-    # capture the mounted extensions as well as the base runtime
-    flatpak run --user --command=/usr/bin/tar "$id" -C / -cf - app usr |
-        tar -C "$root" --no-same-owner -xf -
+    ./fetch "$work"
 else
     cp -a "$1"/{usr,app,command} "$root/"
 fi
@@ -35,8 +30,8 @@ description: Toontown Rewritten launcher with bundled runtime
 maintainer: jj
 license: proprietary
 depends:
-  - bubblewrap
   - bash
+  - coreutils
 contents:
   - src: "$root/"
     dst: /opt/ttr-launcher

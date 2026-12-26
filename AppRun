@@ -2,22 +2,20 @@
 set -eu
 root=$(dirname "$(readlink -f "$0")")
 command=$(cat "$root/command")
-lib=/usr/lib/x86_64-linux-gnu
-mounts=()
-for path in /etc /sys; do
-    mounts+=(--ro-bind "$path" "$path")
-done
-for path in /run /tmp /var /home /mnt /media /opt; do
-    if [[ -d $path ]]; then
-        mounts+=(--bind "$path" "$path")
+case "$command" in
+    /app/*) program="$root$command" ;;
+    */*|'') echo "unsupported launcher command: $command" >&2; exit 1 ;;
+    *) program="$root/app/bin/$command" ;;
+esac
+export PATH="$root/app/bin:$PATH"
+export XDG_DATA_DIRS="$root/app/share:$root/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+lib="$root/usr/lib/x86_64-linux-gnu"
+for candidate in "$lib" "$root/usr/lib64" "$root/usr/lib"; do
+    loader=$(realpath -e "$candidate/ld-linux-x86-64.so.2" 2>/dev/null) || continue
+    if [[ $loader == "$root/usr/"* && -x $loader ]]; then
+        # keep the bundled libc out of the environment of host programs
+        exec "$loader" --library-path "$root/app/lib:$root/app/lib/x86_64-linux-gnu:$lib:$root/usr/lib" "$program" "$@"
     fi
 done
-exec bwrap --dev-bind /dev /dev --proc /proc "${mounts[@]}" \
-    --ro-bind "$root/usr" /usr --ro-bind "$root/app" /app \
-    --symlink usr/bin /bin --symlink usr/bin /sbin \
-    --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
-    --setenv PATH /app/bin:/usr/bin \
-    --setenv XDG_DATA_DIRS /app/share:/usr/share \
-    --setenv LD_LIBRARY_PATH "/app/lib:/app/lib/x86_64-linux-gnu:$lib/GL/default/lib:$lib" \
-    --setenv LIBGL_DRIVERS_PATH "$lib/GL/default/lib/dri:$lib/dri" \
-    -- "$command" "$@"
+echo "missing bundled x86_64 loader" >&2
+exit 1
