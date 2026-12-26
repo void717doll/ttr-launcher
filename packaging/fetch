@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 work=$1
-ref=launcher.flatpakref
+ref=packaging/launcher.flatpakref
 id=$(sed -n 's/^Name=//p' "$ref")
 url=$(sed -n 's/^Url=//p' "$ref")
 sed -n 's/^GPGKey=//p' "$ref" | base64 -d > "$work/launcher.gpg"

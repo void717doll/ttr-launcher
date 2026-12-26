@@ -9,7 +9,7 @@ trap 'rm -rf "$work"' EXIT
 root=$work/AppDir
 mkdir "$root"
 if [[ $# == 0 ]]; then
-    ./fetch "$work"
+    ./packaging/fetch "$work"
     source=$work/application/files
 else
     source=$1
@@ -24,12 +24,12 @@ printf '%s\n' "$version-$release" "${GITHUB_REPOSITORY:-}" "$revision" > "$root/
 if [[ -z ${DEB_CACHE:-} ]]; then
     DEB_CACHE=$work/debs
     mkdir "$DEB_CACHE"
-    mapfile -t packages < packages
+    mapfile -t packages < packaging/packages
     (cd "$DEB_CACHE" && apt-get download "${packages[@]}")
 fi
 while read -r package; do
     dpkg-deb -x "$DEB_CACHE"/"${package}"_*.deb "$work/runtime"
-done < packages
+done < packaging/packages
 mv "$work/runtime/usr" "$root/usr"
 site=lib/python3.13/site-packages
 mkdir -p "$root/app/bin" "$root/app/$site"
@@ -47,14 +47,14 @@ find "$root/app" -type d -name __pycache__ -prune -exec rm -rf {} +
 frame="$root/app/$site/gui/frame.py"
 sed -i '/^class LauncherFrame(/,$s/self.resize(900, 680)/self.setFixedSize(900, 680)/' "$frame"
 grep -q 'self.setFixedSize(900, 680)' "$frame"
-install -m644 checked.xpm "$root/app/resources/"
+install -m644 launcher/checked.xpm "$root/app/resources/"
 sed -i '/^CHECKBOX_CSS = """/a QCheckBox::indicator { width: 16px; height: 16px; }\nQCheckBox::indicator:checked { image: url("%s"); }' "$frame"
 sed -i 's/self.rememberMe.setStyleSheet(CHECKBOX_CSS)/self.rememberMe.setStyleSheet(CHECKBOX_CSS % resource_path("resources\/checked.xpm"))/' "$frame"
-install -m644 updates.py "$root/app/$site/"
+install -m644 launcher/updates.py "$root/app/$site/"
 sed -i '/self.versionLabel.show()/a\        import updates\n        updates.watch(self.versionLabel)' "$frame"
 grep -q 'updates.watch' "$frame"
-install -m755 AppRun "$root/"
-install -m644 ttr-launcher.desktop "$root/"
+install -m755 launcher/AppRun "$root/"
+install -m644 launcher/ttr-launcher.desktop "$root/"
 install -m644 "$source/share/icons/hicolor/128x128/apps/$id.png" "$root/ttr-launcher.png"
 cat > "$work/package.yaml" <<YAML
 name: ttr-launcher

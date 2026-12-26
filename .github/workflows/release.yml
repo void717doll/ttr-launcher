@@ -30,8 +30,8 @@ jobs:
         run: |
           apt-get update -qq
           apt-get install -y --no-install-recommends ca-certificates curl gh
-          url=$(sed -n 's/^Url=//p' launcher.flatpakref)
-          id=$(sed -n 's/^Name=//p' launcher.flatpakref)
+          url=$(sed -n 's/^Url=//p' packaging/launcher.flatpakref)
+          id=$(sed -n 's/^Name=//p' packaging/launcher.flatpakref)
           revision=$(curl -fsSL "$url/refs/heads/app/$id/x86_64/master")
           [[ $revision =~ ^[0-9a-f]{64}$ ]]
           if [[ $GITHUB_EVENT_NAME == schedule ]]; then
@@ -50,7 +50,7 @@ jobs:
         run: |
           apt-get install -y --no-install-recommends ostree gpg gpgv
           work=$(mktemp -d)
-          ./fetch "$work"
+          ./packaging/fetch "$work"
           test "$(cat "$work/application/revision")" = "$REVISION"
           echo "work=$work" >> "$GITHUB_OUTPUT"
       - name: repackage as appimage, deb, rpm and arch

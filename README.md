@@ -4,7 +4,7 @@ this project repackages the [official toontown rewritten launcher](https://cdn.t
 
 ## install
 
-[download the latest release](../../releases/latest) and run the matching command from your downloads folder.
+[download the latest release](https://github.com/void717doll/ttr-launcher/releases/latest) and run the matching command from your downloads folder.
 
 | system | package | command |
 | --- | --- | --- |
@@ -19,10 +19,10 @@ open **Toontown Rewritten** from the applications menu or run the appimage direc
 
 ## launcher updates
 
-the [release workflow](.github/workflows/release.yml) checks the [official linux repository](launcher.flatpakref) every six hours. when it changes, the workflow verifies the signature, builds all four packages and tests startup before publishing.
+the [release workflow](.github/workflows/release.yml) checks the [official linux repository](packaging/launcher.flatpakref) every six hours. when it changes, the workflow verifies the signature, builds all four packages and tests startup before publishing.
 
 the launcher checks for new packages when it opens. follow the update link to download and install the new version.
 
 ## build from source
 
-on debian 13 amd64, install ostree, apt, dpkg, [appimagetool](https://github.com/AppImage/appimagetool/releases) and [nfpm](https://github.com/goreleaser/nfpm/releases). run [`./build`](build) to create the packages in `dist/`. see [packages](packages) for the bundled dependencies.
+on debian 13 amd64, install ostree, apt, dpkg, [appimagetool](https://github.com/AppImage/appimagetool/releases) and [nfpm](https://github.com/goreleaser/nfpm/releases). run [`./build`](build) to create the packages in `dist/`. see [packages](packaging/packages) for the bundled dependencies.

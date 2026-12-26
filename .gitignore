@@ -1,2 +1,5 @@
 /dist/
 /graphify-out/
+/.ruff_cache/
+__pycache__/
+*.pyc
