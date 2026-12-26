@@ -1,28 +1,28 @@
-# toontown rewritten launcher
+# toontown rewritten for linux
 
-choose one x86_64 package in `dist/`. launch **Toontown Rewritten** from the applications menu after installation.
+this project repackages the [official toontown rewritten launcher](https://cdn.toontownrewritten.com/launcher/linux/launcher.flatpakref) for x86_64 linux so you can play without installing flatpak or bubblewrap. the packages are unofficial. the launcher still downloads and updates the game directly from toontown rewritten.
 
-| format | command |
-| --- | --- |
-| appimage | `./dist/ttr-launcher-1.5.11-x86_64.AppImage` |
-| deb | `sudo apt install ./dist/ttr-launcher_1.5.11-1_amd64.deb` |
-| rpm | `sudo dnf install ./dist/ttr-launcher-1.5.11-1.x86_64.rpm` |
-| arch | `sudo pacman -U ./dist/ttr-launcher-1.5.11-1-x86_64.pkg.tar.zst` |
+## install
 
-this unofficial repack bundles a private glibc runtime, python 3.13, qt 5 and pyside2. it runs with your user permissions without flatpak or bubblewrap. use a recent glibc desktop with x11 or xwayland, opengl drivers, fonts and system certificates. the launcher uses a fixed 900 × 680 window so dwm floats it. the game manages its own window.
+[download the latest release](../../releases/latest) and run the matching command from your downloads folder.
 
-offline startup checks cover debian 11–13, ubuntu 22.04, 24.04 and 26.04, fedora 45 and the fedora 46 prerelease. use dnf for the unsigned local rpm.
+| system | package | command |
+| --- | --- | --- |
+| debian or ubuntu | deb | `sudo apt install ./ttr-launcher_*_amd64.deb` |
+| fedora | rpm | `sudo dnf install ./ttr-launcher-*.x86_64.rpm` |
+| arch linux | arch | `sudo pacman -U ./ttr-launcher-*-x86_64.pkg.tar.zst` |
+| other x86_64 linux desktops | appimage | `chmod +x ./ttr-launcher-*.AppImage && ./ttr-launcher-*.AppImage` |
 
-downloads and settings live in `$XDG_DATA_HOME/ttr-launcher` or `~/.local/share/ttr-launcher`.
+the rpm is unsigned. each release includes `SHA256SUMS` for checking downloads.
 
-## build
+open **Toontown Rewritten** from the applications menu or run the appimage directly. you need opengl and x11 or xwayland. game files and settings go in `~/.local/share/ttr-launcher` unless you set `XDG_DATA_HOME`.
 
-run `./build` on debian 13 amd64 with ostree, apt, dpkg, appimagetool and nfpm available. the build pulls the signed launcher from the repository in `launcher.flatpakref` and downloads the dependencies listed in `packages`.
+## launcher updates
 
-for a cached build, pass the checked-out application’s files directory (alongside the revision file written by `fetch`) to `./build`. set `DEB_CACHE` to a directory containing one deb per listed package and `APPIMAGE_RUNTIME` to a local x86_64 type 2 runtime.
+the [release workflow](.github/workflows/release.yml) checks the [official linux repository](launcher.flatpakref) every six hours. when it changes, the workflow verifies the signature, builds all four packages and tests startup before publishing.
 
-## updates
+the launcher checks for new packages when it opens. follow the update link to download and install the new version.
 
-the launcher checks in the background at startup. run `ttr-launcher --check-update` for a manual check. local builds compare the official linux revision. github builds link to newer releases from the public repository that built them. updates require manual installation.
+## build from source
 
-github actions checks the official revision every six hours and builds on pushes to main or manual dispatch. filenames use the official launcher version. github actions detects the repository and uses its run number as the package revision. published releases include all four packages and SHA256SUMS.
+on debian 13 amd64, install ostree, apt, dpkg, [appimagetool](https://github.com/AppImage/appimagetool/releases) and [nfpm](https://github.com/goreleaser/nfpm/releases). run [`./build`](build) to create the packages in `dist/`. see [packages](packages) for the bundled dependencies.
