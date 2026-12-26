@@ -21,10 +21,10 @@ def check(get=httpx.get):
     response = get(f"https://api.github.com/repos/{repo}/releases/latest", timeout=5)
     response.raise_for_status()
     tag = response.json()["tag_name"]
-    if not re.fullmatch(r"v[0-9]+(?:\.[0-9]+){2,3}", tag):
+    if not re.fullmatch(r"v[0-9]+(?:\.[0-9]+){2}-[0-9]+", tag):
         raise ValueError("invalid release tag")
-    latest = tuple(map(int, tag[1:].split(".")))
-    current = tuple(map(int, os.environ["TTR_BUILD"].split(".")))
+    latest = tuple(map(int, re.split("[.-]", tag[1:])))
+    current = tuple(map(int, re.split("[.-]", os.environ["TTR_BUILD"])))
     return tag if latest > current else None
 
 
@@ -50,9 +50,8 @@ def watch(label):
             else:
                 repo = os.environ["TTR_RELEASE_REPO"]
                 url = f"https://github.com/{repo}/releases/tag/{update}"
-                del (
-                    label.mouseReleaseEvent
-                )  # restore qt link handling instead of panel dragging
+                # restore qt link handling instead of panel dragging
+                del label.mouseReleaseEvent
                 label.setOpenExternalLinks(True)
                 label.setText(
                     f'<a style="color:white" href="{url}">Update to {update}</a>'

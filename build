@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 id=com.toontownrewritten.Launcher
-version=${BUILD_VERSION:-$(cat VERSION)}
+release=${GITHUB_RUN_NUMBER:-1}
 mkdir -p dist
 work=$(realpath "$(mktemp -d)")
 trap 'rm -rf "$work"' EXIT
@@ -15,9 +15,11 @@ else
     source=$1
 fi
 test -f "$source/bin/toontown"
+version=$(sed -n 's/^Version = "\([0-9.]*\)".*/\1/p' "$source/lib/python3.13/site-packages/launcher/settings.py")
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $release =~ ^[0-9]+$ ]]
 revision=$(cat "$source/../revision")
 [[ $revision =~ ^[0-9a-f]{64}$ ]]
-printf '%s\n' "$version" "${GITHUB_REPOSITORY:-}" "$revision" > "$root/release"
+printf '%s\n' "$version-$release" "${GITHUB_REPOSITORY:-}" "$revision" > "$root/release"
 # use matching qt and pyside builds from the same debian release
 if [[ -z ${DEB_CACHE:-} ]]; then
     DEB_CACHE=$work/debs
@@ -57,6 +59,7 @@ install -m644 "$source/share/icons/hicolor/128x128/apps/$id.png" "$root/ttr-laun
 cat > "$work/package.yaml" <<YAML
 name: ttr-launcher
 version: "$version"
+release: "$release"
 arch: amd64
 description: Toontown Rewritten launcher with bundled runtime
 maintainer: jj

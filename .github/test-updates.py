@@ -6,14 +6,14 @@ import updates
 
 
 class Updates(unittest.TestCase):
-    @patch.dict(os.environ, TTR_RELEASE_REPO="owner/launcher", TTR_BUILD="0.1.4.9")
+    @patch.dict(os.environ, TTR_RELEASE_REPO="owner/launcher", TTR_BUILD="1.5.11-9")
     def test_release(self):
         get = Mock()
-        for tag in ("v0.1.3.99", "v0.1.4.9", "v0.1.4"):
+        for tag in ("v1.5.10-99", "v1.5.11-9", "v1.5.11-1"):
             get.return_value.json.return_value = {"tag_name": tag}
             self.assertIsNone(updates.check(get))
-        get.return_value.json.return_value = {"tag_name": "v0.1.4.10"}
-        self.assertEqual(updates.check(get), "v0.1.4.10")
+        get.return_value.json.return_value = {"tag_name": "v1.5.11-10"}
+        self.assertEqual(updates.check(get), "v1.5.11-10")
         get.return_value.json.return_value = {"tag_name": "other"}
         with self.assertRaises(ValueError):
             updates.check(get)

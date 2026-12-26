@@ -6,12 +6,14 @@ export RESOURCES_BASE="$root/app"
 mkdir -p "$PATCHER_BASE"
 export PATH="$root/app/bin:$PATH"
 export PYTHONPATH="$root/usr/lib/python3/dist-packages:$root/app/lib/python3.13/site-packages"
-export LD_LIBRARY_PATH="$root/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# scope the bundled libc to python so host programs keep their own loader
+lib="$root/usr/lib/x86_64-linux-gnu"
+python=("$lib/ld-linux-x86-64.so.2" --library-path "$lib" "$root/usr/bin/python3.13" -sBOO)
 cd "$PATCHER_BASE"
 export QT_PLUGIN_PATH="$root/usr/lib/x86_64-linux-gnu/qt5/plugins"
 mapfile -t release < "$root/release"
 export TTR_BUILD="${release[0]}" TTR_RELEASE_REPO="${release[1]}" TTR_REVISION="${release[2]}"
 if [[ ${1:-} == --check-update ]]; then
-    exec "$root/usr/bin/python3.13" -sBOO -m updates
+    exec "${python[@]}" -m updates
 fi
-exec "$root/usr/bin/python3.13" -sBOO "$root/app/bin/toontown" "$@"
+exec "${python[@]}" "$root/app/bin/toontown" "$@"

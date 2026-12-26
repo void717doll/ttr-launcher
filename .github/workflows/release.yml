@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     container: debian:13
     outputs:
-      version: ${{ steps.check.outputs.version }}
+      version: ${{ steps.package.outputs.version }}
       revision: ${{ steps.check.outputs.revision }}
     steps:
       - uses: actions/checkout@v4
@@ -41,12 +41,11 @@ jobs:
             fi
           fi
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
-          echo "version=$(cat VERSION).$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
       - name: build and verify packages
-        if: steps.check.outputs.version != ''
+        if: steps.check.outputs.revision != ''
         shell: bash
+        id: package
         env:
-          BUILD_VERSION: ${{ steps.check.outputs.version }}
           REVISION: ${{ steps.check.outputs.revision }}
         run: |
           apt-get install -y --no-install-recommends ostree gpgv file squashfs-tools
@@ -58,21 +57,50 @@ jobs:
           ./build "$work/application/files"
           dpkg-deb -x dist/*.deb "$work/test"
           root="$work/test/opt/ttr-launcher"
-          export LD_LIBRARY_PATH="$root/usr/lib/x86_64-linux-gnu"
+          echo "version=$(head -1 "$root/release")" >> "$GITHUB_OUTPUT"
+          lib="$root/usr/lib/x86_64-linux-gnu"
           export PYTHONPATH="$root/app/lib/python3.13/site-packages"
-          "$root/usr/bin/python3.13" -B .github/test-updates.py
-          unset LD_LIBRARY_PATH PYTHONPATH
+          "$lib/ld-linux-x86-64.so.2" --library-path "$lib" "$root/usr/bin/python3.13" -B .github/test-updates.py
           cd dist
           sha256sum ttr-launcher* > SHA256SUMS
       - uses: actions/upload-artifact@v4
-        if: steps.check.outputs.version != ''
+        if: steps.check.outputs.revision != ''
         with:
           name: packages
           path: dist/
           if-no-files-found: error
 
-  publish:
+  compatibility:
     needs: build
+    if: needs.build.outputs.version != ''
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - debian:11-slim
+          - debian:12-slim
+          - debian:13-slim
+          - ubuntu:22.04
+          - ubuntu:24.04
+          - ubuntu:26.04
+          - registry.fedoraproject.org/fedora:45
+          - registry.fedoraproject.org/fedora:46
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: dist
+      - name: install and start the launcher offline
+        run: |
+          docker run --rm --network none -i -v "$PWD/dist:/packages:ro" \
+            "${{ matrix.image }}" bash < .github/smoke.sh
+
+  publish:
+    needs: [build, compatibility]
     if: needs.build.outputs.version != ''
     runs-on: ubuntu-latest
     permissions:
