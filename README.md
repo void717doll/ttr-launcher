@@ -4,10 +4,10 @@ choose one x86_64 package in `dist/`. launch **Toontown Rewritten** from the app
 
 | format | command |
 | --- | --- |
-| appimage | `./dist/ttr-launcher-0.1.2-x86_64.AppImage` |
-| deb | `sudo apt install ./dist/ttr-launcher_0.1.2_amd64.deb` |
-| rpm | `sudo dnf install ./dist/ttr-launcher-0.1.2-1.x86_64.rpm` |
-| arch | `sudo pacman -U ./dist/ttr-launcher-0.1.2-1-x86_64.pkg.tar.zst` |
+| appimage | `./dist/ttr-launcher-0.1.3-x86_64.AppImage` |
+| deb | `sudo apt install ./dist/ttr-launcher_0.1.3_amd64.deb` |
+| rpm | `sudo dnf install ./dist/ttr-launcher-0.1.3-1.x86_64.rpm` |
+| arch | `sudo pacman -U ./dist/ttr-launcher-0.1.3-1-x86_64.pkg.tar.zst` |
 
 this unofficial repack bundles python 3.13, qt 5 and pyside2. it runs with your user permissions without flatpak or bubblewrap. use a recent glibc desktop with x11 or xwayland, opengl drivers, fonts and system certificates. the launcher uses a fixed 900 × 680 window so dwm floats it. the game manages its own window.
 
